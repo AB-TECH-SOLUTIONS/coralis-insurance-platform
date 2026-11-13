@@ -1,0 +1,4 @@
+export default async function ConfirmationPage({ searchParams }: { searchParams: Promise<{ref?:string}> }) {
+  const {ref} = await searchParams;
+  return <main className="grid min-h-screen place-items-center bg-[#f5f8fc] p-5"><section className="panel w-full max-w-lg p-8 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-green-50 text-2xl text-green-700">✓</div><h1 className="mt-5 text-2xl font-extrabold">Demande transmise</h1><p className="mt-3 text-slate-600">Merci. Votre demande a été enregistrée. Notre équipe prendra contact avec vous.</p>{ref&&<p className="mt-5 rounded-lg bg-slate-50 p-3 text-sm">Référence : <strong>{ref}</strong></p>}<a href="/" className="mt-6 inline-block font-bold text-[#1E4D8C]">Retour à l'accueil</a></section></main>;
+}

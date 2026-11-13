@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+:root {
+  --navy: #1A3566;
+  --blue: #1E4D8C;
+  --blue-light: #2E6DB4;
+  --orange: #E8821A;
+  --gold: #F5C842;
+  --ink: #0A2146;
+  --muted: #64748b;
+  --line: #dce5f0;
+  --surface: #f5f8fc;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+button, input { font: inherit; }
+.container { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
+.brand-mark { width: 42px; height: 42px; border: 5px solid var(--navy); border-right-color: var(--orange); border-radius: 50%; position: relative; }
+.brand-mark:after { content: ""; position: absolute; inset: 5px -5px 5px 5px; border: 3px solid var(--orange); border-right-color: transparent; border-radius: 50%; }
+.panel { background: white; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 35px rgba(26,53,102,.07); }
+.field { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 14px; outline: none; background: white; }
+.field:focus { border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(46,109,180,.12); }
+.primary { background: var(--orange); color: white; border-radius: 10px; padding: 13px 20px; font-weight: 700; transition: .15s; }
+.primary:hover { background: #cf6e0e; }
