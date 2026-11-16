@@ -35,3 +35,13 @@ export async function requireAdmin() {
 
   return { supabase, profile };
 }
+
+export async function requireOwner() {
+  const result = await requireAdmin();
+
+  if (result.profile.role !== "owner") {
+    redirect("/admin/dashboard?error=owner");
+  }
+
+  return result;
+}

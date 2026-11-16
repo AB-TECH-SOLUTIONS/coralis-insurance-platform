@@ -1,19 +1,23 @@
+
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
   ClipboardList,
   Users,
   ShieldCheck,
   Settings,
+  Activity,
   Menu,
   X,
   ChevronRight,
 } from "lucide-react";
 import { LogoutButton } from "@/components/admin/logout-button";
+
+type AdminRole = "owner" | "admin" | "manager" | "agent" | "viewer";
 
 const navigation = [
   {
@@ -54,19 +58,65 @@ const navigation = [
   },
 ];
 
+const technicalNavigation = {
+  label: "Santé technique",
+  href: "/admin/sante-technique",
+  icon: Activity,
+  active: true,
+};
+
 const pageTitles: Record<string, string> = {
   "/admin/dashboard": "Tableau de bord",
   "/admin/demandes": "Demandes clients",
+  "/admin/sante-technique": "Santé technique",
 };
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [role, setRole] = useState<AdminRole | null>(null);
+
+  // Récupération du rôle depuis la session authentifiée.
+  useEffect(() => {
+    if (pathname === "/admin/connexion") return;
+
+    let cancelled = false;
+
+    async function loadSession() {
+      try {
+        const response = await fetch("/api/admin/session", {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (!cancelled && data.authorized && data.role) {
+          setRole(data.role as AdminRole);
+        }
+      } catch (error) {
+        console.error("Impossible de récupérer le rôle administrateur :", error);
+      }
+    }
+
+    loadSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   // La connexion conserve son interface indépendante.
   if (pathname === "/admin/connexion") {
     return <>{children}</>;
   }
+
+  const visibleNavigation =
+    role === "owner"
+      ? [...navigation, technicalNavigation]
+      : navigation;
 
   const currentTitle =
     pageTitles[pathname] ||
@@ -117,8 +167,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 space-y-1 px-3">
-          {navigation.map((item) => {
+          {visibleNavigation.map((item) => {
             const Icon = item.icon;
+
             const isCurrent =
               item.active &&
               (pathname === item.href ||

@@ -22,6 +22,25 @@ const MIME = new Set([
   "image/png",
 ]);
 
+/**
+ * Retourne la date actuelle au Cameroun.
+ * Le fuseau horaire est indépendant de celui du serveur.
+ */
+function getDoualaTodayDate(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Douala",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(
+    parts.map(part => [part.type, part.value])
+  );
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 function hasValidSignature(type: string, bytes: Uint8Array) {
   if (type === "application/pdf") {
     return (
@@ -171,9 +190,11 @@ export async function POST(request: Request) {
       console.error("Turnstile verification error:", error);
 
       return NextResponse.json(
-        { error: "La vérification de sécurité est temporairement indisponible. Réessayez." },
+        {
+          error: "La vérification de sécurité est temporairement indisponible. Réessayez.",
+        },
         { status: 503 }
-     );
+      );
     }
 
     if (!captchaValid) {
@@ -183,6 +204,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // VALIDATION DES DONNÉES
     const parsed = schema.safeParse({
       phone: form.get("phone"),
       date_type: form.get("date_type"),
@@ -196,6 +218,22 @@ export async function POST(request: Request) {
       );
     }
 
+    // INTERDICTION DE L'ANTIDATAGE POUR UNE NOUVELLE ASSURANCE
+    if (parsed.data.date_type === "desired_start") {
+      const today = getDoualaTodayDate();
+
+      if (parsed.data.date_value < today) {
+        return NextResponse.json(
+          {
+            error:
+              "La date d'effet souhaitée ne peut pas être antérieure à la date du jour.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // VALIDATION DES DOCUMENTS
     const entries = form.getAll("documents");
 
     const files = entries.filter(
@@ -256,6 +294,7 @@ export async function POST(request: Request) {
       validatedFiles.push({ file, bytes });
     }
 
+    // ENREGISTREMENT SUPABASE
     supabase = createSupabaseAdmin();
 
     const reference = `COR-${new Date().getFullYear()}-${crypto
@@ -324,32 +363,45 @@ export async function POST(request: Request) {
       { ok: true, reference },
       { status: 201 }
     );
+  
   } catch (error) {
     console.error("Public request error:", error);
 
+    // NETTOYAGE DES DOCUMENTS TÉLÉVERSÉS
     if (supabase && uploadedPaths.length > 0) {
-      const { error: cleanupError } = await supabase.storage
-        .from("prospect-documents")
-        .remove(uploadedPaths);
+      try {
+        const { error: cleanupError } = await supabase.storage
+          .from("prospect-documents")
+          .remove(uploadedPaths);
 
-      if (cleanupError) {
-        console.error("Storage cleanup error:", cleanupError);
+        if (cleanupError) {
+          console.error("Storage cleanup error:", cleanupError);
+        }
+      } catch (cleanupError) {
+        console.error("Storage cleanup exception:", cleanupError);
       }
     }
 
+    // SUPPRESSION DE LA DEMANDE INCOMPLÈTE
     if (supabase && requestId) {
-      const { error: deleteError } = await supabase
-        .from("insurance_requests")
-        .delete()
-        .eq("id", requestId);
+      try {
+        const { error: deleteError } = await supabase
+          .from("insurance_requests")
+          .delete()
+          .eq("id", requestId);
 
-      if (deleteError) {
-        console.error("Request cleanup error:", deleteError);
+        if (deleteError) {
+          console.error("Request cleanup error:", deleteError);
+        }
+      } catch (deleteError) {
+        console.error("Request cleanup exception:", deleteError);
       }
     }
 
+    // MESSAGE PUBLIC SANS EXPOSER LES DÉTAILS TECHNIQUES
     return NextResponse.json(
       {
+        ok: false,
         error:
           "La demande n'a pas pu être enregistrée. Réessayez ou contactez notre service client.",
       },
